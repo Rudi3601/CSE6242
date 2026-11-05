@@ -1,0 +1,169 @@
+:root {
+  --ink: #1f2933;
+  --muted: #61707d;
+  --line: #d9e0e6;
+  --accent: #1f4e79;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.status {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.status-offline {
+  color: #a23b12;
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.panel {
+  flex: 0 0 240px;
+  padding: 16px 20px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+
+.panel section + section {
+  margin-top: 24px;
+}
+
+.panel h2 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.region-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.region-buttons button {
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.region-buttons button.active {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.legend {
+  padding: 0;
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.swatch {
+  width: 20px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.map-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.map-error {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 8px 12px;
+  margin: 0;
+  font-size: 13px;
+  color: #a23b12;
+  background: #fff;
+  border: 1px solid #e3b7a4;
+  border-radius: 6px;
+}
+
+@media (max-width: 720px) {
+  .content {
+    flex-direction: column;
+  }
+
+  .panel {
+    flex: 0 0 auto;
+    max-height: 40%;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}

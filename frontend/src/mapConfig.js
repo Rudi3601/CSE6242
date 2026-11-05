@@ -1,0 +1,73 @@
+export const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
+
+// Alaska and Hawaii are far from the default view, so each gets its own bounds.
+export const REGIONS = [
+  { id: 'contiguous', label: 'Contiguous US', bounds: [[-125, 24.4], [-66.9, 49.4]] },
+  { id: 'alaska', label: 'Alaska', bounds: [[-170, 51.2], [-129.9, 71.5]] },
+  { id: 'hawaii', label: 'Hawaii', bounds: [[-160.3, 18.9], [-154.8, 22.3]] },
+]
+
+export const ROAD_LAYER_ID = 'us-roads'
+
+export const ROAD_CLASSES = [
+  { id: 'motorway', label: 'Interstate / motorway', color: '#1f4e79' },
+  { id: 'trunk', label: 'Trunk highway', color: '#2f6f9f' },
+  { id: 'primary', label: 'Primary road', color: '#5b8db8' },
+  { id: 'secondary', label: 'Secondary road', color: '#8aa9c2' },
+  { id: 'tertiary', label: 'Tertiary road', color: '#a9bccb' },
+  { id: 'minor', label: 'Local road', color: '#c3cfd9' },
+]
+
+const roadClassValue = (values, fallback) => [
+  'match',
+  ['get', 'class'],
+  ...ROAD_CLASSES.flatMap((roadClass, i) => [roadClass.id, values[i]]),
+  fallback,
+]
+
+const ROAD_STYLE = {
+  layout: { 'line-cap': 'round', 'line-join': 'round' },
+  paint: {
+    'line-color': roadClassValue(ROAD_CLASSES.map((roadClass) => roadClass.color), '#c3cfd9'),
+    'line-width': [
+      'interpolate',
+      ['exponential', 1.5],
+      ['zoom'],
+      4, roadClassValue([0.7, 0.5, 0.35, 0.25, 0.2, 0.15], 0.15),
+      8, roadClassValue([1.6, 1.3, 1, 0.7, 0.5, 0.3], 0.3),
+      12, roadClassValue([4, 3.2, 2.6, 2, 1.5, 1], 1),
+      16, roadClassValue([12, 10, 8, 6.5, 5, 4], 4),
+    ],
+  },
+}
+
+// OpenFreeMap tiles have no roads below this zoom, which includes the default US view.
+const TILE_ROADS_MIN_ZOOM = 4
+
+export const OVERVIEW_ROAD_SOURCE_ID = 'us-major-roads'
+
+export const OVERVIEW_ROAD_SOURCE = {
+  type: 'geojson',
+  data: '/data/us-major-roads.geojson',
+  attribution: 'Natural Earth',
+}
+
+export const OVERVIEW_ROAD_LAYER = {
+  id: 'us-roads-overview',
+  type: 'line',
+  source: OVERVIEW_ROAD_SOURCE_ID,
+  maxzoom: TILE_ROADS_MIN_ZOOM,
+  ...ROAD_STYLE,
+}
+
+// The basemap's own roads are too faint, so this draws the same OpenStreetMap
+// road data with stronger styling. Tiles add detail as zoom increases.
+export const ROAD_LAYER = {
+  id: ROAD_LAYER_ID,
+  type: 'line',
+  source: 'openmaptiles',
+  'source-layer': 'transportation',
+  minzoom: TILE_ROADS_MIN_ZOOM,
+  filter: ['in', ['get', 'class'], ['literal', ROAD_CLASSES.map((roadClass) => roadClass.id)]],
+  ...ROAD_STYLE,
+}
