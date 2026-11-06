@@ -5,11 +5,15 @@ precomputed outputs; keep the response models so the frontend keeps working.
 """
 
 from enum import Enum
-
+import os
+from functools import lru_cache
+import pandas as pd
+from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
 YEARS = list(range(2015, 2025))
+DATA_DIRECTORY = Path(os.environ.get("DATA_D", "data"))
 # Each method is fit on three years and tested on the following year.
 WINDOWS = [f"{year}-{year + 2}" for year in YEARS[:-3]]
 
@@ -53,7 +57,15 @@ class HotspotResponse(BaseModel):
 
 app = FastAPI(title="US Fatal Crash Hotspot API", version="0.1.0")
 
-
+@lru_cache
+def load_data(year:int) -> pd.DataFrame | None:
+    if year not in YEARS:
+        return ValueError(f"Choose a year in the years that we have data for: {YEARS[0]} to {YEARS[-1]}")
+    path = f"{DATA_DIRECTORY}/accident - {year}_cleaned.csv.gz"
+    if not path.exists():
+        return None
+    return pd.read_csv(path, encoding='latin-1')
+    
 @app.get("/api/health", response_model=Health)
 def health() -> Health:
     return Health(status="ok", data_mode="stub")
