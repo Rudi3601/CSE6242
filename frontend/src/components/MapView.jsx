@@ -52,7 +52,26 @@ export default function MapView({ regionView, showRoads, onMapError }) {
       map.addLayer(ROAD_LAYER, beforeLayerId)
       setRoadVisibility(map, showRoadsRef.current)
       mapRef.current = map
+
+      //Code for hotspots
+      map.addSource('hotspots', {
+        type: 'geojson',
+        data: '/data/hotspots/kde/2018-2020.geojson',
     })
+    map.addLayer({
+        id:'hotspots',
+        type:'fill',
+        source:'hotspots',
+        paint:{
+            'fill-color' : ['interpolate',  ['linear'], ['get', 'rank'], 
+            1, '#D63F38', 
+            100, '#CC5F21',
+            3700, '#F1C21B',],
+            'fill-opacity': 0.6
+        }
+    }, OVERVIEW_ROAD_LAYER.id)
+
+        })
     map.on('error', (event) => onMapError(event.error?.message ?? 'Map failed to load'))
 
     return () => {

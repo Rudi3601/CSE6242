@@ -1,0 +1,25 @@
+{
+  "method": "hdbscan",
+  "window": "2020-2022",
+  "test_year": 2023,
+  "training_crashes": 114636,
+  "candidate_cells": 97566,
+  "hotspot_cells": 4879,
+  "projected_crs": "EPSG:2163",
+  "parameters": {
+    "resolution": 8,
+    "hotspot_fraction": 0.05,
+    "bandwidth_km": 2.0,
+    "min_cluster_size": 20,
+    "min_samples": 5,
+    "cluster_selection_epsilon_km": 0.0
+  },
+  "versions": {
+    "h3": "4.5.0",
+    "hdbscan": "0.8.44",
+    "scikit-learn": "1.6.1",
+    "pyproj": "3.8.0",
+    "numpy": "2.2.6",
+    "pandas": "2.3.3"
+  }
+}
