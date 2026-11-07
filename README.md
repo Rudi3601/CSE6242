@@ -62,8 +62,53 @@ For example, `/api/hotspots?method=kde&window=2018-2020` reads
 in rank order. Updated hotspot files are reloaded automatically; annual data
 is cached until the backend restarts. A header-only CSV represents an empty
 result; missing outputs return HTTP 404 and malformed outputs return HTTP 500.
-Hotspot outputs are not included in this repository and must be supplied by the
-analysis pipeline. The API serves the method's stored scores and hotspot labels.
+Hotspot outputs are generated locally by `backend/hotspot.py` and ignored by Git.
+The API serves the method's stored scores and hotspot labels.
+
+## Generate hotspots
+
+After installing `backend/requirements.txt`, generate all three methods for all
+seven training windows from the repository root:
+
+```sh
+backend/.venv/bin/python -m backend.hotspot
+```
+
+This writes 21 CSV files under `backend/data/hotspots`, plus a JSON file beside
+each CSV recording its parameters, library versions, and training/test years.
+Only eligible crashes with valid cleaned coordinates are used; crash IDs are
+deduplicated. Overlapping windows reuse the loaded yearly data. Test-year data
+is never read during generation.
+
+All methods score the same cells occupied in the training window, at H3 resolution
+7 by default. KDE and HDBSCAN use US National Atlas Equal Area coordinates
+(EPSG:2163) in metres. The default parameters are starting values for analysis;
+they have not been tuned or evaluated on future crashes.
+
+| Method | Score | Defaults |
+| --- | --- | --- |
+| Grid | Number of training crashes in the cell | H3 resolution 7 |
+| Gaussian KDE | Estimated crashes per square kilometre at the cell centre | 5 km bandwidth; KD-tree with relative tolerance `1e-4` |
+| HDBSCAN | Sum of cluster membership strengths of crashes in the cell; noise contributes zero | Minimum cluster size 20, minimum samples 5, selection epsilon 0 km; Boruvka KD-tree |
+
+The highest-scoring `ceil(0.05 * number_of_cells)` cells are flagged as hotspots,
+excluding zero-score cells. Ties are broken by H3 identifier for reproducibility.
+Ranks support comparisons across methods; raw scores have different meanings.
+Cells unseen in training are absent from the CSV and should count as non-hotspots
+when evaluating held-out crashes. These outputs describe crash concentrations,
+not exposure-adjusted risk. The HDBSCAN score is a membership-weighted count
+chosen to map its clusters onto the shared grid.
+
+To select a window or change parameters:
+
+```sh
+backend/.venv/bin/python -m backend.hotspot --windows 2021-2023 --methods grid kde hdbscan --bandwidth-km 10 --min-cluster-size 30 --cluster-selection-epsilon-km 0.5
+```
+
+Other options include `--resolution`, `--hotspot-fraction`, `--min-samples`,
+`--data-directory`, and `--output-directory`. Regeneration atomically replaces
+the corresponding CSVs. Use separate output directories for parameter sweeps
+so they do not replace the dashboard's default results.
 
 To run backend checks, install `httpx` in the backend environment and run
 `backend/.venv/bin/python -m unittest discover -s backend/tests -v`.

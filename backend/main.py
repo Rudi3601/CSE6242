@@ -58,7 +58,6 @@ app = FastAPI(title="US Fatal Crash Hotspot API", version="0.1.0")
 @lru_cache(maxsize=len(YEARS))
 def load_data(year: int) -> pd.DataFrame:
     if year not in YEARS:
-<<<<<<< HEAD
         raise ValueError(f"Choose a year from {YEARS[0]} to {YEARS[-1]}")
     path = DATA_DIRECTORY / f"accident - {year}_cleaned.csv.gz"
     try:
@@ -95,15 +94,6 @@ def load_hotspot_cells(path: Path, modified_ns: int) -> list[HotspotCell]:
         ) from exc
 
 
-=======
-        raise ValueError(f"Choose a year in the years that we have data for: {YEARS[0]} to {YEARS[-1]}")
-    path = DATA_DIRECTORY/ f"accident - {year}_cleaned.csv.gz"
-    if not path.exists():
-        return None
-    df = pd.read_csv(path, usecols=lambda c: c.strip().upper() in {"ST_CASE", "FATALS"}, encoding='latin-1')
-    df.columns = [c.strip().upper() for c in df.columns]
-    return df
->>>>>>> a455898 (Added hotspot.py)
 @app.get("/api/health", response_model=Health)
 def health() -> Health:
     return Health(status="ok", data_mode="live")
@@ -116,7 +106,6 @@ def meta() -> Meta:
 
 @app.get("/api/crashes/summary", response_model=CrashSummary)
 def crash_summary(year: int = Query(ge=YEARS[0], le=YEARS[-1])) -> CrashSummary:
-<<<<<<< HEAD
     data = load_data(year).drop_duplicates(subset="CRASH_ID")
     # Coordinate eligibility affects hotspot analysis, not national crash totals.
     fatalities = data["FATALS"].sum(min_count=1) if not data.empty else 0
@@ -125,16 +114,6 @@ def crash_summary(year: int = Query(ge=YEARS[0], le=YEARS[-1])) -> CrashSummary:
         crashes=len(data),
         fatalities=None if pd.isna(fatalities) else int(fatalities),
     )
-=======
-    df=load_data(year)
-    if df is None:
-        return CrashSummary(year=year, crashes=None, fatalities=None)
-    else:
-        if len({"ST_CASE", "FATALS"} - set(df.columns)) > 0:
-            missing_cols = {"ST_CASE", "FATALS"} - set(df.columns)
-            raise HTTPException(status_code=404, detail=f"Cleaned data for year {year} is missing the columns {missing_cols}")
-        crashes = 
->>>>>>> a455898 (Added hotspot.py)
 
 
 @app.get("/api/hotspots", response_model=HotspotResponse)
