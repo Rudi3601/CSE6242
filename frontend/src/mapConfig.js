@@ -7,6 +7,17 @@ export const REGIONS = [
   { id: 'hawaii', label: 'Hawaii', bounds: [[-160.3, 18.9], [-154.8, 22.3]] },
 ]
 
+// Each method flags the same share of cells (top 5%), so switching shows where they disagree.
+export const HOTSPOT_METHODS = [
+  { id: 'grid', label: 'Grid counts', description: 'Ranks cells by how many fatal crashes fall inside them.' },
+  { id: 'kde', label: 'KDE', description: 'Smooths crashes over a 5 km radius, so nearby crashes raise a cell’s score.' },
+  { id: 'hdbscan', label: 'HDBSCAN', description: 'Counts only crashes that belong to dense clusters, ignoring isolated ones.' },
+]
+export const DEFAULT_HOTSPOT_METHOD = 'kde'
+export const HOTSPOT_WINDOW = '2018-2020'
+
+export const hotspotUrl = (method, window = HOTSPOT_WINDOW) => `/data/hotspots/${method}/${window}.geojson`
+
 export const ROAD_LAYER_ID = 'us-roads'
 
 export const ROAD_CLASSES = [

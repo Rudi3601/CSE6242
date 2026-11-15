@@ -3,6 +3,7 @@ import { Map as MapLibreMap, NavigationControl, ScaleControl, setWorkerUrl } fro
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import {
   BASEMAP_STYLE,
+  hotspotUrl,
   OVERVIEW_ROAD_LAYER,
   OVERVIEW_ROAD_SOURCE,
   OVERVIEW_ROAD_SOURCE_ID,
@@ -15,6 +16,7 @@ import {
 setWorkerUrl(workerUrl)
 
 const FIT_OPTIONS = { padding: 32 }
+const HOTSPOT_SOURCE_ID = 'hotspots'
 const ROAD_SOURCE_LAYERS = ['transportation', 'transportation_name']
 
 function firstSymbolLayerId(map) {
@@ -29,11 +31,14 @@ function setRoadVisibility(map, visible) {
     .forEach((layer) => map.setLayoutProperty(layer.id, 'visibility', visibility))
 }
 
-export default function MapView({ regionView, showRoads, onMapError }) {
+export default function MapView({ regionView, showRoads, hotspotMethod, onMapError }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const showRoadsRef = useRef(showRoads)
   showRoadsRef.current = showRoads
+  // Read on load, so a method picked before the map finishes loading is still used.
+  const hotspotMethodRef = useRef(hotspotMethod)
+  hotspotMethodRef.current = hotspotMethod
 
   useEffect(() => {
     const map = new MapLibreMap({
@@ -54,14 +59,14 @@ export default function MapView({ regionView, showRoads, onMapError }) {
       mapRef.current = map
 
       //Code for hotspots
-      map.addSource('hotspots', {
+      map.addSource(HOTSPOT_SOURCE_ID, {
         type: 'geojson',
-        data: '/data/hotspots/kde/2018-2020.geojson',
+        data: hotspotUrl(hotspotMethodRef.current),
     })
     map.addLayer({
         id:'hotspots',
         type:'fill',
-        source:'hotspots',
+        source:HOTSPOT_SOURCE_ID,
         paint:{
             'fill-color' : ['interpolate',  ['linear'], ['get', 'rank'], 
             1, '#D63F38', 
@@ -84,6 +89,10 @@ export default function MapView({ regionView, showRoads, onMapError }) {
     const map = mapRef.current
     if (map?.getLayer(ROAD_LAYER_ID)) setRoadVisibility(map, showRoads)
   }, [showRoads])
+
+  useEffect(() => {
+    mapRef.current?.getSource(HOTSPOT_SOURCE_ID)?.setData(hotspotUrl(hotspotMethod))
+  }, [hotspotMethod])
 
   useEffect(() => {
     const region = REGIONS.find(({ id }) => id === regionView.id)
