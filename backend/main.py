@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 YEARS = list(range(2015, 2025))
@@ -38,6 +39,12 @@ class CrashSummary(BaseModel):
     fatalities: int | None
 
 
+class CrashPoints(BaseModel):
+    year: int
+    # One [longitude, latitude, fatalities] entry per hotspot-eligible crash.
+    points: list[tuple[float, float, int]]
+
+
 class HotspotCell(BaseModel):
     h3: str = Field(min_length=1)
     score: float = Field(allow_inf_nan=False)
@@ -53,6 +60,7 @@ class HotspotResponse(BaseModel):
 
 
 app = FastAPI(title="US Fatal Crash Hotspot API", version="0.1.0")
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
 @lru_cache(maxsize=len(YEARS))
@@ -70,6 +78,30 @@ def load_data(year: int) -> pd.DataFrame:
         )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=f"No cleaned FARS data for {year}") from exc
+
+
+@lru_cache(maxsize=len(YEARS))
+def load_points(year: int) -> CrashPoints:
+    path = DATA_DIRECTORY / f"accident - {year}_cleaned.csv.gz"
+    try:
+        data = pd.read_csv(
+            path,
+            encoding="latin-1",
+            usecols=["CRASH_ID", "FATALS", "LATITUDE_CLEAN", "LONGITUDE_CLEAN", "HOTSPOT_ELIGIBLE"],
+            dtype={"CRASH_ID": str, "HOTSPOT_ELIGIBLE": str},
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"No cleaned FARS data for {year}") from exc
+    data = data.dropna(subset=["CRASH_ID"]).drop_duplicates(subset="CRASH_ID")
+    latitude = pd.to_numeric(data["LATITUDE_CLEAN"], errors="coerce").round(5)
+    longitude = pd.to_numeric(data["LONGITUDE_CLEAN"], errors="coerce").round(5)
+    fatalities = pd.to_numeric(data["FATALS"], errors="coerce").fillna(0).astype(int)
+    valid = (
+        latitude.between(-90, 90) & longitude.between(-180, 180)
+        & data["HOTSPOT_ELIGIBLE"].str.strip().str.lower().isin(("true", "1"))
+    )
+    points = list(zip(longitude[valid], latitude[valid], fatalities[valid]))
+    return CrashPoints(year=year, points=points)
 
 
 @lru_cache(maxsize=len(Method) * len(WINDOWS))
@@ -114,6 +146,11 @@ def crash_summary(year: int = Query(ge=YEARS[0], le=YEARS[-1])) -> CrashSummary:
         crashes=len(data),
         fatalities=None if pd.isna(fatalities) else int(fatalities),
     )
+
+
+@app.get("/api/crashes/points", response_model=CrashPoints)
+def crash_points(year: int = Query(ge=YEARS[0], le=YEARS[-1])) -> CrashPoints:
+    return load_points(year)
 
 
 @app.get("/api/hotspots", response_model=HotspotResponse)

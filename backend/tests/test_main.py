@@ -16,6 +16,7 @@ class BackendTests(unittest.TestCase):
         self.patch = patch.object(main, "DATA_DIRECTORY", self.data)
         self.patch.start()
         main.load_data.cache_clear()
+        main.load_points.cache_clear()
         main.load_hotspot_cells.cache_clear()
         self.client = TestClient(main.app)
 
@@ -23,6 +24,7 @@ class BackendTests(unittest.TestCase):
         self.client.close()
         self.patch.stop()
         main.load_data.cache_clear()
+        main.load_points.cache_clear()
         main.load_hotspot_cells.cache_clear()
         self.directory.cleanup()
 
@@ -63,6 +65,21 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/crashes/summary?year=2015").status_code, 404)
         self.write_crashes([["2015_010001", 1, True]])
         self.assertEqual(self.client.get("/api/crashes/summary?year=2015").status_code, 200)
+
+    def test_points_keep_unique_eligible_crashes_with_coordinates(self):
+        pd.DataFrame(
+            [
+                ["2015_010001", 2, 33.7, -84.4, True],
+                ["2015_010001", 2, 33.7, -84.4, True],
+                ["2015_010002", 1, 33.8, -84.3, False],
+                ["2015_010003", 1, None, None, True],
+            ],
+            columns=["CRASH_ID", "FATALS", "LATITUDE_CLEAN", "LONGITUDE_CLEAN", "HOTSPOT_ELIGIBLE"],
+        ).to_csv(self.data / "accident - 2015_cleaned.csv.gz", index=False)
+        response = self.client.get("/api/crashes/points", params={"year": 2015})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"year": 2015, "points": [[-84.4, 33.7, 2]]})
+        self.assertEqual(self.client.get("/api/crashes/points?year=2016").status_code, 404)
 
     def test_method_window_selection_and_test_year(self):
         for method in main.Method:

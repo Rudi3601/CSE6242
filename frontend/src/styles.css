@@ -90,6 +90,19 @@ body,
   border-radius: 6px;
 }
 
+.region-buttons.inline {
+  flex-direction: row;
+}
+
+.region-buttons.inline button {
+  flex: 1;
+  text-align: center;
+}
+
+.panel h2.subheading {
+  margin-top: 16px;
+}
+
 .region-buttons button.active {
   color: #fff;
   background: var(--accent);
