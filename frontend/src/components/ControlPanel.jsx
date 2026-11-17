@@ -1,47 +1,85 @@
-import { HOTSPOT_METHODS, HOTSPOT_WINDOW, REGIONS, ROAD_CLASSES } from '../mapConfig.js'
+import {
+  CRASH_SETS, HOTSPOT_ENCODINGS, HOTSPOT_METHODS, HOTSPOT_WINDOW, RANK_SCOPES, REGIONS, ROAD_CLASSES,
+} from '../mapConfig.js'
+
+function ButtonGroup({ label, options, value, onChange, inline = false }) {
+  return (
+    <div className={`region-buttons${inline ? ' inline' : ''}`} role="group" aria-label={label}>
+      {options.map(({ id, label: optionLabel }) => (
+        <button
+          key={id}
+          type="button"
+          className={id === value ? 'active' : ''}
+          aria-pressed={id === value}
+          onClick={() => onChange(id)}
+        >
+          {optionLabel}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const hintFor = (options, value) => options.find(({ id }) => id === value)?.hint
 
 export default function ControlPanel({
   regionId, onRegionChange, showRoads, onShowRoadsChange, hotspotMethod, onHotspotMethodChange,
+  hotspotEncoding, onHotspotEncodingChange, rankScope, onRankScopeChange, crashSet, onCrashSetChange,
+  crashStats,
 }) {
   const activeMethod = HOTSPOT_METHODS.find(({ id }) => id === hotspotMethod)
   return (
     <aside className="panel">
       <section>
         <h2>Region</h2>
-        <div className="region-buttons">
-          {REGIONS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className={id === regionId ? 'active' : ''}
-              aria-pressed={id === regionId}
-              onClick={() => onRegionChange(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ButtonGroup label="Region" options={REGIONS} value={regionId} onChange={onRegionChange} />
       </section>
 
       <section>
         <h2>Hotspot method</h2>
-        <div className="region-buttons" role="group" aria-label="Hotspot method">
-          {HOTSPOT_METHODS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className={id === hotspotMethod ? 'active' : ''}
-              aria-pressed={id === hotspotMethod}
-              onClick={() => onHotspotMethodChange(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ButtonGroup
+          label="Hotspot method"
+          options={HOTSPOT_METHODS}
+          value={hotspotMethod}
+          onChange={onHotspotMethodChange}
+        />
         {activeMethod && <p className="hint">{activeMethod.description}</p>}
         <p className="hint">
-          Top 5% of cells, trained on {HOTSPOT_WINDOW.replace('-', '–')}. Zoom into a city to see hotspots.
+          Top 5% of cells, trained on {HOTSPOT_WINDOW.replace('-', '–')}. Zoom into a city to see hotspots; click one for its rank.
         </p>
+      </section>
+
+      <section>
+        <h2>Show rank by</h2>
+        <ButtonGroup
+          label="Show rank by"
+          options={HOTSPOT_ENCODINGS}
+          value={hotspotEncoding}
+          onChange={onHotspotEncodingChange}
+          inline
+        />
+        <p className="hint">{hintFor(HOTSPOT_ENCODINGS, hotspotEncoding)}</p>
+        <h2 className="subheading">Rank hotspots</h2>
+        <ButtonGroup
+          label="Rank hotspots"
+          options={RANK_SCOPES}
+          value={rankScope}
+          onChange={onRankScopeChange}
+          inline
+        />
+        <p className="hint">{hintFor(RANK_SCOPES, rankScope)}</p>
+      </section>
+
+      <section>
+        <h2>Crashes</h2>
+        <ButtonGroup label="Crashes" options={CRASH_SETS} value={crashSet} onChange={onCrashSetChange} />
+        {crashStats && (
+          <p className="hint">
+            {crashStats.total.toLocaleString()} crashes in view;{' '}
+            {crashStats.total ? Math.round((100 * crashStats.inside) / crashStats.total) : 0}% fall
+            inside hotspot cells.
+          </p>
+        )}
       </section>
 
       <section>

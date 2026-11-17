@@ -18,6 +18,31 @@ export const HOTSPOT_WINDOW = '2018-2020'
 
 export const hotspotUrl = (method, window = HOTSPOT_WINDOW) => `/data/hotspots/${method}/${window}.geojson`
 
+export const HOTSPOT_ENCODINGS = [
+  { id: 'color', label: 'Color', hint: 'Red cells rank highest, yellow lowest.' },
+  { id: 'size', label: 'Size', hint: 'Larger hexagons rank higher; area falls linearly with rank.' },
+]
+
+export const RANK_SCOPES = [
+  { id: 'visible', label: 'In view', hint: 'Ranks only the hotspots on screen, so each city has its own top cells.' },
+  { id: 'national', label: 'Nationwide', hint: 'Ranks every hotspot in the US.' },
+]
+
+// t runs from 0 (top-ranked) to 1 (lowest-ranked).
+export const HOTSPOT_COLOR_RAMP = ['interpolate', ['linear'], ['get', 't'], 0, '#D63F38', 0.3, '#E8822A', 1, '#F1C21B']
+export const HOTSPOT_SIZE_COLOR = '#D63F38'
+
+const [windowStart, windowEnd] = HOTSPOT_WINDOW.split('-').map(Number)
+export const CRASH_SETS = [
+  { id: 'off', label: 'Hidden', years: [] },
+  {
+    id: 'training',
+    label: `Training years (${windowStart}–${windowEnd})`,
+    years: Array.from({ length: windowEnd - windowStart + 1 }, (_, i) => windowStart + i),
+  },
+  { id: 'test', label: `Test year (${windowEnd + 1})`, years: [windowEnd + 1] },
+]
+
 export const ROAD_LAYER_ID = 'us-roads'
 
 export const ROAD_CLASSES = [
