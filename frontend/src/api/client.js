@@ -13,3 +13,6 @@ export const fetchCrashSummary = (year) =>
 
 export const fetchHotspots = (method, window) =>
   getJson(`/api/hotspots?${new URLSearchParams({ method, window })}`)
+
+export const fetchCrashPoints = (year) =>
+  getJson(`/api/crashes/points?${new URLSearchParams({ year })}`)

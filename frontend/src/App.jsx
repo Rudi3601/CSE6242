@@ -16,6 +16,10 @@ export default function App() {
   const [regionView, setRegionView] = useState({ id: 'contiguous' })
   const [showRoads, setShowRoads] = useState(true)
   const [hotspotMethod, setHotspotMethod] = useState(DEFAULT_HOTSPOT_METHOD)
+  const [hotspotEncoding, setHotspotEncoding] = useState('color')
+  const [rankScope, setRankScope] = useState('visible')
+  const [crashSet, setCrashSet] = useState('off')
+  const [crashStats, setCrashStats] = useState(null)
   const [backendStatus, setBackendStatus] = useState('checking')
   const [mapError, setMapError] = useState(null)
 
@@ -39,12 +43,23 @@ export default function App() {
           onShowRoadsChange={setShowRoads}
           hotspotMethod={hotspotMethod}
           onHotspotMethodChange={setHotspotMethod}
+          hotspotEncoding={hotspotEncoding}
+          onHotspotEncodingChange={setHotspotEncoding}
+          rankScope={rankScope}
+          onRankScopeChange={setRankScope}
+          crashSet={crashSet}
+          onCrashSetChange={setCrashSet}
+          crashStats={crashStats}
         />
         <div className="map-wrap">
           <MapView
             regionView={regionView}
             showRoads={showRoads}
             hotspotMethod={hotspotMethod}
+            hotspotEncoding={hotspotEncoding}
+            rankScope={rankScope}
+            crashSet={crashSet}
+            onCrashStats={setCrashStats}
             onMapError={setMapError}
           />
           {mapError && <p className="map-error" role="alert">Map error: {mapError}</p>}
