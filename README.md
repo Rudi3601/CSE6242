@@ -1,10 +1,8 @@
 # US Fatal Traffic Crash Hotspot Analysis
 
-CSE 6242 Team 9. The dashboard shows a US road map with H3 hotspot cells for each
-method, ranked by color or size either nationwide or among the cells in view.
-Crash locations for the training years or the held-out test year can be overlaid,
-along with the share of on-screen crashes that fall inside hotspot cells. Crash
-points come from `/api/crashes/points`, so they need the backend running.
+CSE 6242 Team 9. The dashboard currently has a US road map and an API for annual
+FARS summaries and precomputed hotspot results. The frontend does not display
+crash data yet.
 
 ## Run locally
 
