@@ -3,3 +3,7 @@ dist/
 .venv/
 __pycache__/
 .DS_Store
+.vite/
+backend/data/hotspots/
+playwright-report/
+test-results/

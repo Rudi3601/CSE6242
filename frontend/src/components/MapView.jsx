@@ -1,75 +1,118 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Map as MapLibreMap, NavigationControl, ScaleControl, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import {
-  BASEMAP_STYLE,
-  OVERVIEW_ROAD_LAYER,
-  OVERVIEW_ROAD_SOURCE,
-  OVERVIEW_ROAD_SOURCE_ID,
-  REGIONS,
-  ROAD_LAYER,
-  ROAD_LAYER_ID,
-} from '../mapConfig.js'
+import { AGREEMENT_COLORS, EMPTY_COLLECTION, hotspotCollection, TEMPORAL } from '../analysis.js'
+import { BASEMAP_STYLE, OVERVIEW_ROAD_LAYER, OVERVIEW_ROAD_SOURCE, OVERVIEW_ROAD_SOURCE_ID, REGIONS, ROAD_LAYER } from '../mapConfig.js'
 
-// Vite does not copy MapLibre's worker file on its own, in dev or in builds.
 setWorkerUrl(workerUrl)
 
-const FIT_OPTIONS = { padding: 32 }
-const ROAD_SOURCE_LAYERS = ['transportation', 'transportation_name']
+const ROAD_SOURCES = ['transportation', 'transportation_name']
+const COLOR_RAMP = ['interpolate', ['linear'], ['get', 't'], 0, '#bd453c', 0.45, '#e39552', 1, '#efd39a']
 
-function firstSymbolLayerId(map) {
-  return map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id
-}
-
-function setRoadVisibility(map, visible) {
-  const visibility = visible ? 'visible' : 'none'
-  map.getStyle().layers
-    .filter((layer) => layer.source === OVERVIEW_ROAD_SOURCE_ID
-      || ROAD_SOURCE_LAYERS.includes(layer['source-layer']))
-    .forEach((layer) => map.setLayoutProperty(layer.id, 'visibility', visibility))
-}
-
-export default function MapView({ regionView, showRoads, onMapError }) {
-  const containerRef = useRef(null)
-  const mapRef = useRef(null)
-  const showRoadsRef = useRef(showRoads)
-  showRoadsRef.current = showRoads
+export default function MapView({ regionView, layers, analysis, points, mode, method, encoding, rankScope, selected, onSelect, onBoundsChange, onMapError }) {
+  const container = useRef(null)
+  const [map, setMap] = useState(null)
+  const callbacks = useRef({ onSelect, onBoundsChange, onMapError })
+  callbacks.current = { onSelect, onBoundsChange, onMapError }
 
   useEffect(() => {
-    const map = new MapLibreMap({
-      container: containerRef.current,
-      style: BASEMAP_STYLE,
-      bounds: REGIONS[0].bounds,
-      fitBoundsOptions: FIT_OPTIONS,
-    })
-    map.addControl(new NavigationControl(), 'top-right')
-    map.addControl(new ScaleControl({ unit: 'imperial' }), 'bottom-left')
-    map.on('load', () => {
-      // Keep place names and route shields above the road lines.
-      const beforeLayerId = firstSymbolLayerId(map)
-      map.addSource(OVERVIEW_ROAD_SOURCE_ID, OVERVIEW_ROAD_SOURCE)
-      map.addLayer(OVERVIEW_ROAD_LAYER, beforeLayerId)
-      map.addLayer(ROAD_LAYER, beforeLayerId)
-      setRoadVisibility(map, showRoadsRef.current)
-      mapRef.current = map
-    })
-    map.on('error', (event) => onMapError(event.error?.message ?? 'Map failed to load'))
-
-    return () => {
-      mapRef.current = null
-      map.remove()
+    let instance
+    try {
+      instance = new MapLibreMap({ container: container.current, style: BASEMAP_STYLE, bounds: REGIONS[0].bounds, fitBoundsOptions: { padding: 32 }, maxZoom: 17, attributionControl: { compact: true } })
+    } catch (error) {
+      callbacks.current.onMapError(error.message)
+      return undefined
     }
-  }, [onMapError])
+    instance.addControl(new NavigationControl({ showCompass: false }), 'top-right')
+    instance.addControl(new ScaleControl({ unit: 'imperial' }), 'bottom-left')
+    const publishBounds = () => {
+      const bounds = instance.getBounds()
+      callbacks.current.onBoundsChange([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()])
+    }
+    instance.on('load', () => {
+      const symbol = instance.getStyle().layers.find((layer) => layer.type === 'symbol')?.id
+      instance.addSource(OVERVIEW_ROAD_SOURCE_ID, OVERVIEW_ROAD_SOURCE)
+      instance.addLayer(OVERVIEW_ROAD_LAYER, symbol)
+      instance.addLayer(ROAD_LAYER, symbol)
+      instance.addSource('hotspots', { type: 'geojson', data: EMPTY_COLLECTION })
+      instance.addLayer({ id: 'hotspot-fill', type: 'fill', source: 'hotspots', paint: { 'fill-color': COLOR_RAMP, 'fill-opacity': 0.68 } }, OVERVIEW_ROAD_LAYER.id)
+      instance.addLayer({ id: 'hotspot-outline', type: 'line', source: 'hotspots', paint: { 'line-color': '#fff', 'line-width': 0.6, 'line-opacity': 0.55 } }, OVERVIEW_ROAD_LAYER.id)
+      instance.addLayer({ id: 'hotspot-selection', type: 'line', source: 'hotspots', filter: ['==', ['get', 'selected'], true], paint: { 'line-color': '#103b40', 'line-width': 3 } }, symbol)
+      instance.addSource('crashes', { type: 'geojson', data: EMPTY_COLLECTION, cluster: true, clusterMaxZoom: 8, clusterRadius: 40 })
+      instance.addLayer({ id: 'crash-clusters', type: 'circle', source: 'crashes', filter: ['has', 'point_count'], paint: { 'circle-color': '#225b62', 'circle-radius': ['step', ['get', 'point_count'], 13, 100, 18, 1000, 23], 'circle-opacity': 0.88, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, symbol)
+      instance.addLayer({ id: 'crash-cluster-labels', type: 'symbol', source: 'crashes', filter: ['has', 'point_count'], layout: { 'text-field': '{point_count_abbreviated}', 'text-size': 11, 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#fff' } })
+      instance.addLayer({ id: 'crash-points', type: 'circle', source: 'crashes', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': '#183b44', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 2, 12, ['+', 2, ['min', ['get', 'fatals'], 4]]], 'circle-opacity': 0.8, 'circle-stroke-color': '#fff', 'circle-stroke-width': 0.7 } }, symbol)
+      instance.addSource('density', { type: 'geojson', data: EMPTY_COLLECTION })
+      instance.addLayer({ id: 'crash-density', type: 'heatmap', source: 'density', paint: { 'heatmap-weight': ['interpolate', ['linear'], ['get', 'fatals'], 0, 0.2, 5, 1], 'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 3, 0.7, 12, 2], 'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 12, 12, 30], 'heatmap-opacity': 0.6, 'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(20,139,130,0)', 0.25, '#a0cebe', 0.5, '#ebce85', 0.75, '#dc8254', 1, '#b83e35'] } }, OVERVIEW_ROAD_LAYER.id)
+      instance.on('click', 'hotspot-fill', (event) => {
+        const cell = event.features?.[0]?.properties.h3
+        if (cell) callbacks.current.onSelect(cell)
+      })
+      instance.on('click', 'crash-clusters', async (event) => {
+        const feature = event.features?.[0]
+        if (!feature) return
+        try {
+          const zoom = await instance.getSource('crashes').getClusterExpansionZoom(feature.properties.cluster_id)
+          instance.easeTo({ center: feature.geometry.coordinates, zoom })
+        } catch (error) {
+          callbacks.current.onMapError(error.message)
+        }
+      })
+      for (const layer of ['hotspot-fill', 'crash-clusters']) {
+        instance.on('mouseenter', layer, () => { instance.getCanvas().style.cursor = 'pointer' })
+        instance.on('mouseleave', layer, () => { instance.getCanvas().style.cursor = '' })
+      }
+      instance.on('moveend', publishBounds)
+      publishBounds()
+      callbacks.current.onMapError(null)
+      setMap(instance)
+    })
+    instance.on('error', (event) => callbacks.current.onMapError(event.error?.message || 'A map resource could not load'))
+    const observer = new ResizeObserver(() => instance.resize())
+    observer.observe(container.current)
+    return () => {
+      observer.disconnect()
+      instance.remove()
+    }
+  }, [])
 
   useEffect(() => {
-    const map = mapRef.current
-    if (map?.getLayer(ROAD_LAYER_ID)) setRoadVisibility(map, showRoads)
-  }, [showRoads])
+    if (!map) return undefined
+    const update = () => {
+      const b = map.getBounds()
+      map.getSource('hotspots').setData(hotspotCollection(analysis?.cells || [], { mode, method, encoding, rankScope, bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], selected }))
+    }
+    const color = mode === 'agreement' ? ['match', ['get', 'agreement'], ...Object.entries(AGREEMENT_COLORS).flatMap(([key, value]) => [Number(key), value]), '#aaa'] : mode === 'temporal' ? ['match', ['get', 'temporal'], ...Object.entries(TEMPORAL).flat(), '#aaa'] : encoding === 'size' ? '#c15a44' : COLOR_RAMP
+    map.setPaintProperty('hotspot-fill', 'fill-color', color)
+    update()
+    map.on('moveend', update)
+    return () => map.off('moveend', update)
+  }, [map, analysis, mode, method, encoding, rankScope, selected])
 
   useEffect(() => {
-    const region = REGIONS.find(({ id }) => id === regionView.id)
-    if (region) mapRef.current?.fitBounds(region.bounds, FIT_OPTIONS)
-  }, [regionView])
+    if (!map) return
+    map.getSource('crashes').setData(points)
+    map.getSource('density').setData(layers.heatmap ? points : EMPTY_COLLECTION)
+  }, [map, points, layers.heatmap])
 
-  return <div ref={containerRef} className="map" />
+  useEffect(() => {
+    if (!map) return
+    for (const layer of map.getStyle().layers) {
+      if (layer.source === OVERVIEW_ROAD_SOURCE_ID || ROAD_SOURCES.includes(layer['source-layer'])) map.setLayoutProperty(layer.id, 'visibility', layers.roads ? 'visible' : 'none')
+    }
+    for (const id of ['hotspot-fill', 'hotspot-outline', 'hotspot-selection']) map.setLayoutProperty(id, 'visibility', layers.hotspots ? 'visible' : 'none')
+    for (const id of ['crash-clusters', 'crash-cluster-labels', 'crash-points']) map.setLayoutProperty(id, 'visibility', layers.crashes ? 'visible' : 'none')
+    map.setLayoutProperty('crash-density', 'visibility', layers.heatmap ? 'visible' : 'none')
+  }, [map, layers])
+
+  useEffect(() => {
+    if (!map) return
+    if (regionView.center) map.flyTo({ center: regionView.center, zoom: 11, essential: true })
+    else {
+      const bounds = regionView.bounds || REGIONS.find((region) => region.id === regionView.id)?.bounds
+      if (bounds) map.fitBounds(bounds, { padding: 35, duration: 800, maxZoom: 12 })
+    }
+  }, [map, regionView])
+
+  return <div ref={container} className="map" aria-busy={!map} />
 }
