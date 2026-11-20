@@ -119,3 +119,7 @@ Map tiles come from [OpenFreeMap](https://openfreemap.org/) (OpenStreetMap data)
 Those tiles have no roads below zoom 4, so the national view uses
 `frontend/public/data/us-major-roads.geojson`, built from [Natural Earth](https://www.naturalearthdata.com/)
 by `frontend/scripts/build_overview_roads.py`.
+
+The state and city search reads `frontend/public/data/places.json`, which lists each state's cities
+with at least 10 fatal crashes and a bounding box from their crash coordinates. Rebuild it with
+`cd frontend && python3 scripts/build_places.py ../backend/data public/data/places.json`.

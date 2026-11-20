@@ -16,6 +16,9 @@ export const HOTSPOT_METHODS = [
 export const DEFAULT_HOTSPOT_METHOD = 'kde'
 export const HOTSPOT_WINDOW = '2018-2020'
 
+// Built by scripts/build_places.py from the FARS crash files.
+export const PLACES_URL = '/data/places.json'
+
 export const hotspotUrl = (method, window = HOTSPOT_WINDOW) => `/data/hotspots/${method}/${window}.geojson`
 
 export const HOTSPOT_ENCODINGS = [

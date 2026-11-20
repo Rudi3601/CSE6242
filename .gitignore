@@ -1,6 +1,7 @@
-node_modules/
+node_modules
 dist/
-.venv/
+.venv
 __pycache__/
 .DS_Store
 backend/data/hotspots/
+*.nosync

@@ -213,8 +213,8 @@ export default function MapView({
   }, [map, crashes, hotspotCells, onCrashStats])
 
   useEffect(() => {
-    const region = REGIONS.find(({ id }) => id === regionView.id)
-    if (region) map?.fitBounds(region.bounds, FIT_OPTIONS)
+    const bounds = regionView.bounds ?? REGIONS.find(({ id }) => id === regionView.id)?.bounds
+    if (bounds) map?.fitBounds(bounds, FIT_OPTIONS)
   }, [map, regionView])
 
   return <div ref={containerRef} className="map" />

@@ -1,6 +1,7 @@
 import {
   CRASH_SETS, HOTSPOT_ENCODINGS, HOTSPOT_METHODS, HOTSPOT_WINDOW, RANK_SCOPES, REGIONS, ROAD_CLASSES,
 } from '../mapConfig.js'
+import AreaSearch from './AreaSearch.jsx'
 
 function ButtonGroup({ label, options, value, onChange, inline = false }) {
   return (
@@ -23,13 +24,18 @@ function ButtonGroup({ label, options, value, onChange, inline = false }) {
 const hintFor = (options, value) => options.find(({ id }) => id === value)?.hint
 
 export default function ControlPanel({
-  regionId, onRegionChange, showRoads, onShowRoadsChange, hotspotMethod, onHotspotMethodChange,
+  regionId, onRegionChange, area, onAreaChange, onPlacesError, showRoads, onShowRoadsChange, hotspotMethod, onHotspotMethodChange,
   hotspotEncoding, onHotspotEncodingChange, rankScope, onRankScopeChange, crashSet, onCrashSetChange,
   crashStats,
 }) {
   const activeMethod = HOTSPOT_METHODS.find(({ id }) => id === hotspotMethod)
   return (
     <aside className="panel">
+      <section>
+        <h2>Search area</h2>
+        <AreaSearch area={area} onAreaChange={onAreaChange} onError={onPlacesError} />
+      </section>
+
       <section>
         <h2>Region</h2>
         <ButtonGroup label="Region" options={REGIONS} value={regionId} onChange={onRegionChange} />
