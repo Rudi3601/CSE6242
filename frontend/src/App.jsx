@@ -26,6 +26,13 @@ function initialSettings() {
     fraction: [1, 2, 5].includes(Number(query.get('fraction'))) ? Number(query.get('fraction')) : 5,
   }
 }
+function PanelToggle({open, name, arrow, onToggle}){
+  const action = open ? 'Hide':'Show'
+  const label = action + ' ' + name + ' panel'
+  return <button className="panel-toggle" aria-label={label} aria-expanded={open} onClick={onToggle}>{arrow}</button>
+
+  
+}
 
 export default function App() {
   const [settings, setSettings] = useState(initialSettings)
@@ -40,6 +47,16 @@ export default function App() {
   const [analysis, setAnalysis] = useState(null)
   const [stats, setStats] = useState(null)
   const [points, setPoints] = useState(EMPTY_COLLECTION)
+  const [panels, setPanels] = useState({controls: true, inspector: true, charts: true})
+  function toggleControls() {
+    setPanels((current) => ({ ...current, controls: !current.controls }))
+  }
+  function toggleInspector() {
+    setPanels((current) => ({ ...current, inspector: !current.inspector }))
+  }
+  function toggleCharts() {
+    setPanels((current) => ({ ...current, charts: !current.charts }))
+  }
   const [selected, setSelected] = useState(null)
   const [bounds, setBounds] = useState(null)
   const [loading, setLoading] = useState('Loading analysis')
@@ -196,7 +213,7 @@ export default function App() {
         ['Flagged cells', analysis ? analysis.counts[settings.method].toLocaleString() : '—', `National top ${settings.fraction}% · H3 resolution ${settings.resolution}`],
         ['Three-method consensus', analysis ? analysis.cells.filter((cell) => cell.agreement === 3).length.toLocaleString() : '—', 'Cells all methods flag'],
       ].map(([label, value, hint]) => <div className="summary-metric" key={label}><span>{label}</span><strong>{value}</strong><small>{hint}</small></div>)}</section>
-      <main className="workspace">
+      <main className={`workspace ${panels.controls ? '' : 'controls-closed'} ${panels.inspector ? '' : 'inspector-closed'}`}>
         <ControlPanel
           settings={settings} onSettings={(patch) => setSettings((current) => ({ ...current, ...patch }))}
           draft={draft} onDraft={(patch) => setDraft((current) => ({ ...current, ...patch }))} onApply={() => setSettings((current) => ({ ...current, ...Object.fromEntries(Object.keys(DEFAULT_PARAMETERS).map((key) => [key, draft[key]])) }))}
@@ -204,8 +221,8 @@ export default function App() {
           region={regionView.id} onRegion={(id) => { setRegionView({ id }); onFilter('state', '') }} crashSet={crashSet} onCrashSet={(value) => { setCrashSet(value); onFilter('year', '') }}
           layers={layers} onLayer={(key, value) => setLayers((current) => ({ ...current, [key]: value }))} encoding={encoding} onEncoding={setEncoding} rankScope={rankScope} onRankScope={setRankScope}
         />
-        <div className="exploration">
-          <div className="view-toolbar"><div className="view-tabs" role="group" aria-label="Map analysis view">{[['hotspots', 'Explore hotspots'], ['agreement', 'Method agreement'], ['temporal', 'Changes over time']].map(([id, label]) => <button key={id} aria-pressed={mode === id} className={mode === id ? 'active' : ''} onClick={() => setMode(id)}>{label}</button>)}</div><span className="view-status" role="status">{loading ? 'Computing…' : recordsBusy ? 'Updating crashes…' : analysis ? 'Analysis ready' : 'Awaiting data'}</span></div>
+        <div className={`exploration ${panels.charts ? '' : 'charts-closed'}`}>
+          <div className="view-toolbar"><PanelToggle open={panels.controls} name="controls" arrow={panels.controls ? '‹' : '›'} onToggle={toggleControls} /><PanelToggle open={panels.charts} name="charts" arrow={panels.charts ? '⌄' : '⌃'} onToggle={toggleCharts}/><div className="view-tabs" role="group" aria-label="Map analysis view">{[['hotspots', 'Explore hotspots'], ['agreement', 'Method agreement'], ['temporal', 'Changes over time']].map(([id, label]) => <button key={id} aria-pressed={mode === id} className={mode === id ? 'active' : ''} onClick={() => setMode(id)}>{label}</button>)}</div><span className="view-status" role="status">{loading ? 'Computing…' : recordsBusy ? 'Updating crashes…' : analysis ? 'Analysis ready' : 'Awaiting data'}</span><PanelToggle open={panels.inspector} name="inspection" arrow={panels.inspector ? '›' : '‹'} onToggle={toggleInspector} /></div>
           {activeFilters.length > 0 && <div className="filter-chips"><span>Crash filters</span>{activeFilters.map(({ key, label }) => <button key={key} onClick={() => removeFilter(key)} title={`Remove ${label} filter`}>{label} ×</button>)}</div>}
           <div className="map-wrap" aria-label="Interactive US fatal crash map">
             <Suspense fallback={<div className="loading-card" role="status">Loading map…</div>}><MapView key={mapVersion} regionView={regionView} layers={layers} analysis={analysis} points={points} mode={mode} method={settings.method} encoding={encoding} rankScope={rankScope} selected={selected} onSelect={onSelect} onBoundsChange={onBoundsChange} onMapError={setMapError} /></Suspense>

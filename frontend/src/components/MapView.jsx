@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { Map as MapLibreMap, NavigationControl, ScaleControl, setWorkerUrl } from 'maplibre-gl'
+import { Map as MapLibreMap, NavigationControl, ScaleControl,Popup, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import { AGREEMENT_COLORS, EMPTY_COLLECTION, hotspotCollection, TEMPORAL } from '../analysis.js'
+import { AGREEMENT_COLORS, EMPTY_COLLECTION, hotspotCollection, TEMPORAL ,METHODS} from '../analysis.js'
 import { BASEMAP_STYLE, OVERVIEW_ROAD_LAYER, OVERVIEW_ROAD_SOURCE, OVERVIEW_ROAD_SOURCE_ID, REGIONS, ROAD_LAYER } from '../mapConfig.js'
 
 setWorkerUrl(workerUrl)
 
 const ROAD_SOURCES = ['transportation', 'transportation_name']
 const COLOR_RAMP = ['interpolate', ['linear'], ['get', 't'], 0, '#bd453c', 0.45, '#e39552', 1, '#efd39a']
-
+function tooltipRow(label, value) {
+    return `<div><span>${label}</span><strong>${value}</strong></div>`
+  }
 export default function MapView({ regionView, layers, analysis, points, mode, method, encoding, rankScope, selected, onSelect, onBoundsChange, onMapError }) {
   const container = useRef(null)
   const [map, setMap] = useState(null)
   const callbacks = useRef({ onSelect, onBoundsChange, onMapError })
   callbacks.current = { onSelect, onBoundsChange, onMapError }
+  const analysisRef = useRef(analysis)
+  analysisRef.current=analysis
 
   useEffect(() => {
     let instance
@@ -30,8 +34,56 @@ export default function MapView({ regionView, layers, analysis, points, mode, me
       callbacks.current.onBoundsChange([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()])
     }
     instance.on('load', () => {
+
       const symbol = instance.getStyle().layers.find((layer) => layer.type === 'symbol')?.id
       instance.addSource(OVERVIEW_ROAD_SOURCE_ID, OVERVIEW_ROAD_SOURCE)
+      const tooltip = new Popup({closeOnClick: false, closeButton: false, offset: 20, className: 'map-tooltip', maxWidth: '150px'})
+        
+      
+      function tooltip_hotspot(properties) {
+        const analysis = analysisRef.current
+        let cell = null
+        if (analysis != null) {
+          cell = analysis.cells.find((entry) => entry.h3 === properties.h3) || null
+        }
+        let html = ''
+        for (const { id, short } of METHODS) {
+          const rank = cell?.ranks[id]
+          let rankText = 'Not flagged'
+          if (rank) {
+            rankText = '#' + rank.toLocaleString()
+          }
+          html += tooltipRow(short, rankText)
+          
+        }
+        html += tooltipRow('Methods agreeing', `${properties.agreement} of 3`)
+        return html
+
+      }
+      function tooltip_fatalities(properties) {
+        return tooltipRow('Fatalities', properties.fatals)
+
+      }
+      function tooltip_crashes(properties) {
+        return tooltipRow('Crashes in cluster', properties.point_count.toLocaleString())
+
+      }
+
+      function tooltipshow(layer, build) {
+        instance.on('mousemove', layer, (event) => {
+          console.log('hover', layer, event.features?.length)
+
+          const feature = event.features?.[0]
+          if (!feature) return
+          tooltip.setLngLat(event.lngLat).setHTML(build(feature.properties)).addTo(instance)
+        })
+        instance.on('mouseleave', layer, () => tooltip.remove())
+
+      }
+      tooltipshow('hotspot-fill', tooltip_hotspot)
+      tooltipshow('crash-points', tooltip_fatalities)
+      tooltipshow('crash-clusters', tooltip_crashes)
+
       instance.addLayer(OVERVIEW_ROAD_LAYER, symbol)
       instance.addLayer(ROAD_LAYER, symbol)
       instance.addSource('hotspots', { type: 'geojson', data: EMPTY_COLLECTION })
