@@ -40,6 +40,8 @@ export default function App() {
   const [mode, setMode] = useState(() => ['hotspots', 'agreement', 'temporal'].includes(new URLSearchParams(location.search).get('mode')) ? new URLSearchParams(location.search).get('mode') : 'hotspots')
   const [regionView, setRegionView] = useState({ id: 'contiguous' })
   const [filters, setFilters] = useState({ ...EMPTY_FILTERS })
+  // A city within the state filter; it only moves the map and never filters crashes.
+  const [city, setCity] = useState(null)
   const [layers, setLayers] = useState({ hotspots: true, crashes: true, heatmap: false, roads: true })
   const [encoding, setEncoding] = useState('color')
   const [rankScope, setRankScope] = useState('visible')
@@ -169,12 +171,19 @@ export default function App() {
   }, [help])
 
   const onBoundsChange = useCallback((next) => setBounds(next), [])
+  const zoomToState = (name) => {
+    const extent = stats?.states.find(([state]) => state === name)?.[1]
+    if (extent) setRegionView({ id: 'state', bounds: [[extent[0], extent[1]], [extent[2], extent[3]]] })
+  }
   const onFilter = (key, value) => {
     setFilters((current) => ({ ...current, [key]: value }))
-    if (key === 'state' && value) {
-      const extent = stats?.states.find(([name]) => name === value)?.[1]
-      if (extent) setRegionView({ id: 'state', bounds: [[extent[0], extent[1]], [extent[2], extent[3]]] })
-    }
+    if (key === 'state') setCity(null)
+    if (key === 'state' && value) zoomToState(value)
+  }
+  const onCity = (next) => {
+    setCity(next)
+    if (next) setRegionView({ id: 'city', bounds: next.bounds })
+    else if (filters.state) zoomToState(filters.state)
   }
   const onSelect = useCallback((cell, fly = false) => {
     setSelected(cell)
@@ -217,7 +226,8 @@ export default function App() {
         <ControlPanel
           settings={settings} onSettings={(patch) => setSettings((current) => ({ ...current, ...patch }))}
           draft={draft} onDraft={(patch) => setDraft((current) => ({ ...current, ...patch }))} onApply={() => setSettings((current) => ({ ...current, ...Object.fromEntries(Object.keys(DEFAULT_PARAMETERS).map((key) => [key, draft[key]])) }))}
-          busy={Boolean(loading)} filters={filters} onFilter={onFilter} onReset={() => setFilters({ ...EMPTY_FILTERS })} stats={stats}
+          busy={Boolean(loading)} filters={filters} onFilter={onFilter} onReset={() => { setFilters({ ...EMPTY_FILTERS }); setCity(null) }} stats={stats}
+          city={city} onCity={onCity}
           region={regionView.id} onRegion={(id) => { setRegionView({ id }); onFilter('state', '') }} crashSet={crashSet} onCrashSet={(value) => { setCrashSet(value); onFilter('year', '') }}
           layers={layers} onLayer={(key, value) => setLayers((current) => ({ ...current, [key]: value }))} encoding={encoding} onEncoding={setEncoding} rankScope={rankScope} onRankScope={setRankScope}
         />

@@ -63,6 +63,9 @@ select{width:100%;border:1px solid #dce4df;border-radius:5px;background:#fff;pad
 .region-chips button{border:1px solid var(--line);border-radius:4px;padding:6px 9px;font-size:10px}
 .region-chips button.active{background:#eaf3ee;border-color:#c2d8cb;color:#236e5e}
 .select-field{display:block;margin-top:12px}
+.city-search input{width:100%;border:1px solid #dce4df;border-radius:5px;background:#fff;padding:9px;color:var(--ink);font-size:11px;min-width:0}
+.city-search input:disabled{background:#f4f7f5;color:var(--muted);cursor:not-allowed}
+.city-hint{display:block}
 .text-button{padding:0;color:var(--teal);font-size:10px;font-weight:600;line-height:1.4}
 .text-button:hover{text-decoration:underline}
 .reset-filters{margin-top:13px}
