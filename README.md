@@ -1,24 +1,18 @@
-# US Fatal Traffic Crash Hotspot Analysis
+# Fatal Crash Atlas
 
-CSE 6242 Team 9. The dashboard shows a US road map with H3 hotspot cells for each
-method, ranked by color or size either nationwide or among the cells in view.
-Crash locations for the training years or the held-out test year can be overlaid,
-along with the share of on-screen crashes that fall inside hotspot cells. Crash
-points come from `/api/crashes/points`, so they need the backend running.
+CSE 6242 Team 9. An interactive visual analysis of US fatal crash concentrations using NHTSA FARS records from 2015–2024. Compare grid counts, Gaussian KDE, and HDBSCAN on a shared H3 grid, with three-year training windows and a held-out following year.
 
 ## Run locally
 
-Requires Node 20 or newer and Python 3.10 or newer.
-
-Backend, from the repo root:
+Requires Node 20 or newer and Python 3.10 or newer. From the repository root, start the backend:
 
 ```sh
 python3 -m venv backend/.venv
 backend/.venv/bin/pip install -r backend/requirements.txt
-backend/.venv/bin/uvicorn main:app --app-dir backend --reload --port 8000
+backend/.venv/bin/uvicorn backend.main:app --reload --port 8001
 ```
 
-Frontend, in a second terminal:
+In a second terminal, start the frontend:
 
 ```sh
 cd frontend
@@ -26,96 +20,81 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. API docs are at http://127.0.0.1:8000/docs.
+Open http://localhost:5173. API documentation is available at http://127.0.0.1:8001/docs. The project uses port 8001 to avoid the homework file server on port 8000. Restart an existing backend after updating the code. Internet access is needed for OpenFreeMap tiles and the optional web fonts.
 
-The map still works if the backend is off; the header shows `Backend: offline`.
+To use a different backend port:
 
-## Structure
+```sh
+API_TARGET=http://127.0.0.1:8002 npm run dev
+```
 
-- `frontend/src/mapConfig.js`: basemap, region bounds, and road styling
-- `frontend/src/components/MapView.jsx`: MapLibre map
-- `frontend/src/api/client.js`: API calls
-- `backend/main.py`: annual FARS summaries and precomputed H3 hotspot endpoints
+## Explore
 
-## Backend data
+- Select any of the seven training windows from 2015–2017 through 2021–2023. The following year is always held out.
+- Switch between grid counts, KDE, and HDBSCAN. Choose the top 1%, 2%, or 5% of training-occupied cells with positive scores.
+- Use **Method agreement** to display cells flagged by one, two, or all three methods. The inspector reports pairwise national Jaccard overlap.
+- Use **Changes over time** to compare the selected method with the preceding training window.
+- Switch between training and held-out crash records. Choose individual training years and filter by state, urban/rural classification, weather, lighting, and collision type.
+- Click month, hour, or weather bars to filter crashes. Multiple months may be selected. Each chart retains its own unfiltered distribution while respecting the other filters.
+- Click a hotspot or an entry in the inspector to view its method ranks, temporal classification, annual crash counts, and linked charts. Clear the selection to return charts to the map view.
+- Zoom out to see crash clusters, and click a cluster to expand it. Toggle crash points, crash-density heatmap, hotspot cells, and roads independently.
+- Choose color or size encoding and national or in-view hotspot ranking.
+- Adjust H3 resolution, KDE bandwidth, HDBSCAN minimum cluster size, and cluster-selection epsilon, then choose **Apply parameters**. The API recomputes real results in the background. Analysis progress and errors appear on the map. National recomputation can take time.
+- Export the current national hotspot comparison as CSV, including ranks, scores, method membership, temporal labels, and model parameters. **Share analysis** copies a URL containing model settings and view mode; viewport, selections, and crash filters are not included.
 
-The backend defaults to `backend/data`, independent of the working directory.
-Set `DATA_D` to use another data directory. Annual summaries read
-`accident - YEAR_cleaned.csv.gz`, count unique `CRASH_ID` values, and sum `FATALS`
-once per crash. Crashes without valid coordinates still count in annual totals.
-Missing files return HTTP 404; unavailable fatality counts return `null`.
+Crash filtering changes overlays, charts, and viewport coverage statistics. It does not refit the hotspot models. Local ranking rescales already selected national hotspots; it does not select a fresh local top percentage. Size encoding changes drawn geometry only; crash coverage always uses complete H3 cells.
 
-Hotspot detection runs offline. Export one CSV (optionally gzip-compressed) per
-method and three-year training window to
-`backend/data/hotspots/METHOD/START-END.csv` or `.csv.gz`. Methods are `grid`,
-`kde`, and `hdbscan`; windows range from `2015-2017` to `2021-2023`. The following
-year is the test year and must not be included in training. Each CSV must have
-these columns:
+## Temporal labels
 
-| Column | Contents |
-| --- | --- |
-| `h3` | Unique H3 cell identifier from the shared comparison grid |
-| `score` | Finite numeric score produced by that method |
-| `rank` | Positive integer rank, with 1 highest |
-| `is_hotspot` | `true` or `false`, assigned by the offline method |
+Labels are descriptive comparisons of consecutive training windows for the selected method:
 
-For example, `/api/hotspots?method=kde&window=2018-2020` reads
-`hotspots/kde/2018-2020.csv` and reports `test_year: 2021`. Results are returned
-in rank order. Updated hotspot files are reloaded automatically; annual data
-is cached until the backend restarts. A header-only CSV represents an empty
-result; missing outputs return HTTP 404 and malformed outputs return HTTP 500.
-Hotspot outputs are generated locally by `backend/hotspot.py` and ignored by Git.
-The API serves the method's stored scores and hotspot labels.
+- **New:** flagged now and not in the preceding window.
+- **Diminishing:** no longer flagged, or its rank percentile among flagged cells fell by more than 10 percentage points.
+- **Intensifying:** continuing hotspot whose rank percentile among flagged cells improved by more than 10 percentage points.
+- **Persistent:** flagged in both windows with a percentile change of at most 10 percentage points.
+- **No prior window:** the earliest training window has no preceding comparison.
 
-## Generate hotspots
+These labels are not statistical significance tests. The cutoff is a share of occupied cells, not an exact share of geographic area. Coverage uses eligible geocoded crashes. Results describe crash concentrations, not causal or exposure-adjusted risk.
 
-After installing `backend/requirements.txt`, generate all three methods for all
-seven training windows from the repository root:
+## Data and computation
+
+Keep cleaned annual files named `accident - YEAR_cleaned.csv.gz` in `backend/data` or the repository root. Set `DATA_D` to explicitly choose another directory. An explicit directory does not fall back to the repository root.
+
+Default precomputed outputs belong in `backend/data/hotspots/METHOD/START-END.csv`, with the adjacent JSON metadata written by the generator. Methods are `grid`, `kde`, and `hdbscan`. CSV fields are `h3`, `score`, `rank`, and `is_hotspot`. Dashboard reuse requires matching metadata; missing or different parameter settings are computed from the cleaned training records. Test-year data is never used to fit a model.
+
+Generate all default method/window outputs:
 
 ```sh
 backend/.venv/bin/python -m backend.hotspot
 ```
 
-This writes 21 CSV files under `backend/data/hotspots`, plus a JSON file beside
-each CSV recording its parameters, library versions, and training/test years.
-Only eligible crashes with valid cleaned coordinates are used; crash IDs are
-deduplicated. Overlapping windows reuse the loaded yearly data. Test-year data
-is never read during generation.
-
-All methods score the same cells occupied in the training window, at H3 resolution
-7 by default. KDE and HDBSCAN use US National Atlas Equal Area coordinates
-(EPSG:2163) in metres. The default parameters are starting values for analysis;
-they have not been tuned or evaluated on future crashes.
-
-| Method | Score | Defaults |
-| --- | --- | --- |
-| Grid | Number of training crashes in the cell | H3 resolution 7 |
-| Gaussian KDE | Estimated crashes per square kilometre at the cell centre | 5 km bandwidth; KD-tree with relative tolerance `1e-4` |
-| HDBSCAN | Sum of cluster membership strengths of crashes in the cell; noise contributes zero | Minimum cluster size 20, minimum samples 5, selection epsilon 0 km; Boruvka KD-tree |
-
-The highest-scoring `ceil(0.05 * number_of_cells)` cells are flagged as hotspots,
-excluding zero-score cells. Ties are broken by H3 identifier for reproducibility.
-Ranks support comparisons across methods; raw scores have different meanings.
-Cells unseen in training are absent from the CSV and should count as non-hotspots
-when evaluating held-out crashes. These outputs describe crash concentrations,
-not exposure-adjusted risk. The HDBSCAN score is a membership-weighted count
-chosen to map its clusters onto the shared grid.
-
-To select a window or change parameters:
+Generate a specific configuration:
 
 ```sh
-backend/.venv/bin/python -m backend.hotspot --windows 2021-2023 --methods grid kde hdbscan --bandwidth-km 10 --min-cluster-size 30 --cluster-selection-epsilon-km 0.5
+backend/.venv/bin/python -m backend.hotspot --windows 2021-2023 --resolution 8 --bandwidth-km 2 --min-cluster-size 10 --output-directory backend/data/experiments
 ```
 
-Other options include `--resolution`, `--hotspot-fraction`, `--min-samples`,
-`--data-directory`, and `--output-directory`. Regeneration atomically replaces
-the corresponding CSVs. Use separate output directories for parameter sweeps
-so they do not replace the dashboard's default results.
+Custom interactive analyses are cached in process memory and recomputed after a backend restart. The API runs at most one computation at a time and bounds its job queue and caches. CPU work and frontend crash aggregation run separately from interactive rendering. Default model parameters are H3 resolution 7, KDE bandwidth 5 km, HDBSCAN minimum cluster size 20, minimum samples 5, and selection epsilon 0 km. KDE and HDBSCAN use EPSG:2163 projected coordinates in metres.
 
-To run backend checks, install `httpx` in the backend environment and run
-`backend/.venv/bin/python -m unittest discover -s backend/tests -v`.
+## Validation
 
-Map tiles come from [OpenFreeMap](https://openfreemap.org/) (OpenStreetMap data) and need no API key.
-Those tiles have no roads below zoom 4, so the national view uses
-`frontend/public/data/us-major-roads.geojson`, built from [Natural Earth](https://www.naturalearthdata.com/)
-by `frontend/scripts/build_overview_roads.py`.
+```sh
+backend/.venv/bin/pip install -r backend/requirements-dev.txt
+backend/.venv/bin/python -m unittest discover -s backend/tests -v
+cd frontend
+npm test
+npm run build
+```
+
+The tests cover crash eligibility and deduplication, held-out year separation, algorithm outputs, API validation, temporal labels, agreement metrics, job reuse/retry, viewport ranking, and linked filtering/coverage.
+
+## Structure
+
+- `backend/hotspot.py`: reproducible hotspot computation and exports
+- `backend/main.py`: annual summaries, crash points, and stored hotspot endpoints
+- `backend/dashboard.py`: attributed crash records and background comparison analyses
+- `frontend/src/analytics.worker.js`: crash filtering, coverage, and chart aggregation
+- `frontend/src/analysis.js`: H3 map geometry and shared analysis helpers
+- `frontend/src/components`: map, controls, charts, and hotspot inspection
+
+Map tiles use OpenFreeMap/OpenStreetMap, with the national road overview from Natural Earth. The full research evaluation and user study described in the progress report are separate from the interactive dashboard.

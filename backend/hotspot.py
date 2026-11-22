@@ -58,7 +58,9 @@ class HotspotConfig:
 
 
 def accident_path(year: int, data_directory: Path = DATA_DIRECTORY) -> Path:
-    return data_directory / f"accident - {year}_cleaned.csv.gz"
+    path = data_directory / f"accident - {year}_cleaned.csv.gz"
+    fallback = Path(__file__).resolve().parent.parent / path.name
+    return fallback if not path.exists() and data_directory == Path(__file__).parent / "data" and "DATA_D" not in os.environ else path
 
 
 @lru_cache(maxsize=3)

@@ -63,11 +63,18 @@ app = FastAPI(title="US Fatal Crash Hotspot API", version="0.1.0")
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
+def accident_file(year: int) -> Path:
+    path = DATA_DIRECTORY / f"accident - {year}_cleaned.csv.gz"
+    fallback = Path(__file__).resolve().parent.parent / path.name
+    default_directory = Path(__file__).parent / "data"
+    return fallback if not path.exists() and DATA_DIRECTORY == default_directory and "DATA_D" not in os.environ else path
+
+
 @lru_cache(maxsize=len(YEARS))
 def load_data(year: int) -> pd.DataFrame:
     if year not in YEARS:
         raise ValueError(f"Choose a year from {YEARS[0]} to {YEARS[-1]}")
-    path = DATA_DIRECTORY / f"accident - {year}_cleaned.csv.gz"
+    path = accident_file(year)
     try:
         # Parse only the columns needed by the annual summary.
         return pd.read_csv(
@@ -82,7 +89,7 @@ def load_data(year: int) -> pd.DataFrame:
 
 @lru_cache(maxsize=len(YEARS))
 def load_points(year: int) -> CrashPoints:
-    path = DATA_DIRECTORY / f"accident - {year}_cleaned.csv.gz"
+    path = accident_file(year)
     try:
         data = pd.read_csv(
             path,
@@ -175,3 +182,11 @@ def hotspots(method: Method, window: str) -> HotspotResponse:
         status_code=404,
         detail=f"No precomputed hotspot output for {method.value}, {window}; expected hotspots/{method.value}/{window}.csv or .csv.gz in DATA_D",
     )
+
+
+if __package__:
+    from .dashboard import router
+else:
+    from dashboard import router
+
+app.include_router(router)
