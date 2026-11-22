@@ -7,6 +7,9 @@ export const REGIONS = [
   { id: 'hawaii', label: 'Hawaii', bounds: [[-160.3, 18.9], [-154.8, 22.3]] },
 ]
 
+// Each state's cities with at least 10 fatal crashes; built by scripts/build_places.py.
+export const PLACES_URL = '/data/places.json'
+
 export const ROAD_LAYER_ID = 'us-roads'
 
 export const ROAD_CLASSES = [

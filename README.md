@@ -35,6 +35,7 @@ API_TARGET=http://127.0.0.1:8002 npm run dev
 - Use **Method agreement** to display cells flagged by one, two, or all three methods. The inspector reports pairwise national Jaccard overlap.
 - Use **Changes over time** to compare the selected method with the preceding training window.
 - Switch between training and held-out crash records. Choose individual training years and filter by state, urban/rural classification, weather, lighting, and collision type.
+- After choosing a state, type a city in **City** to zoom to it. City search only moves the map; crash filters stay at the state level.
 - Click month, hour, or weather bars to filter crashes. Multiple months may be selected. Each chart retains its own unfiltered distribution while respecting the other filters.
 - Click a hotspot or an entry in the inspector to view its method ranks, temporal classification, annual crash counts, and linked charts. Clear the selection to return charts to the map view.
 - Zoom out to see crash clusters, and click a cluster to expand it. Toggle crash points, crash-density heatmap, hotspot cells, and roads independently.
@@ -72,6 +73,12 @@ Generate a specific configuration:
 
 ```sh
 backend/.venv/bin/python -m backend.hotspot --windows 2021-2023 --resolution 8 --bandwidth-km 2 --min-cluster-size 10 --output-directory backend/data/experiments
+```
+
+The city search reads `frontend/public/data/places.json`, which lists each state's cities with at least 10 fatal crashes and a bounding box from their crash coordinates. Rebuild it after the cleaned data changes:
+
+```sh
+cd frontend && python3 scripts/build_places.py ../backend/data public/data/places.json
 ```
 
 Custom interactive analyses are cached in process memory and recomputed after a backend restart. The API runs at most one computation at a time and bounds its job queue and caches. CPU work and frontend crash aggregation run separately from interactive rendering. Default model parameters are H3 resolution 7, KDE bandwidth 5 km, HDBSCAN minimum cluster size 20, minimum samples 5, and selection epsilon 0 km. KDE and HDBSCAN use EPSG:2163 projected coordinates in metres.

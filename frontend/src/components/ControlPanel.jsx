@@ -1,7 +1,8 @@
 import { DEFAULT_PARAMETERS, METHODS, WINDOWS } from '../analysis.js'
 import { REGIONS } from '../mapConfig.js'
+import CitySearch from './CitySearch.jsx'
 
-export default function ControlPanel({ settings, onSettings, draft, onDraft, onApply, onReset, busy, filters, onFilter, stats, region, onRegion, crashSet, onCrashSet, layers, onLayer, encoding, onEncoding, rankScope, onRankScope }) {
+export default function ControlPanel({ settings, onSettings, draft, onDraft, onApply, onReset, busy, filters, onFilter, stats, city, onCity, region, onRegion, crashSet, onCrashSet, layers, onLayer, encoding, onEncoding, rankScope, onRankScope }) {
   const index = WINDOWS.indexOf(settings.window)
   const dirty = Object.keys(DEFAULT_PARAMETERS).some((key) => draft[key] !== settings[key])
   return (
@@ -17,6 +18,7 @@ export default function ControlPanel({ settings, onSettings, draft, onDraft, onA
         {crashSet === 'training' && <label className="select-field"><span className="field-label">Crash year</span><select id="crash-year" value={filters.year} onChange={(e) => onFilter('year', e.target.value)}><option value="">All training years</option>{Array.from({ length: 3 }, (_, i) => Number(settings.window.slice(0, 4)) + i).map((year) => <option key={year} value={year}>{year}</option>)}</select></label>}
         <div className="region-chips">{REGIONS.map(({ id, label }) => <button key={id} className={region === id ? 'active' : ''} onClick={() => onRegion(id)}>{id === 'contiguous' ? 'Lower 48' : label}</button>)}</div>
         <label className="field-label" htmlFor="state">State</label><select id="state" value={filters.state} onChange={(e) => onFilter('state', e.target.value)}><option value="">All states</option>{stats?.states.map(([name]) => <option key={name}>{name}</option>)}</select>
+        <CitySearch state={filters.state} city={city} onCity={onCity} />
         {[['area', 'Urban / rural'], ['weather', 'Weather'], ['light', 'Lighting'], ['type', 'Collision type']].map(([key, label]) => <label className="select-field" key={key}><span className="field-label">{label}</span><select value={filters[key]} onChange={(e) => onFilter(key, e.target.value)}><option value="">All {label.toLowerCase()}</option>{stats?.options[key].map((value) => <option key={value}>{value}</option>)}</select></label>)}
         <button className="text-button reset-filters" onClick={onReset}>Reset crash filters</button><p className="field-hint">Filters affect crashes and linked charts. Hotspot models use all eligible training crashes.</p>
       </section>
