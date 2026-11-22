@@ -1,3 +1,9 @@
+"""Precompute comparable H3 hotspot scores from three-year FARS windows.
+
+Run from the repository root with ``python -m backend.hotspot``.
+Only training-year crashes are read; the following year stays held out.
+"""
+
 import argparse
 from dataclasses import asdict, dataclass
 from functools import lru_cache
@@ -24,7 +30,7 @@ OUTPUT_DIRECTORY = DATA_DIRECTORY / "hotspots"
 METHODS = ("grid", "kde", "hdbscan")
 H3_RESOLUTION = 7
 HOTSPOT_THRESHOLD = 0.05
-PROJECTED_CRS = "EPSG:2163"
+PROJECTED_CRS = "EPSG:2163"  # US National Atlas Equal Area, in metres.
 PROJECT = Transformer.from_crs("EPSG:4326", PROJECTED_CRS, always_xy=True)
 LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +65,7 @@ def accident_path(year: int, data_directory: Path = DATA_DIRECTORY) -> Path:
 
 @lru_cache(maxsize=3)
 def load_crashes(year: int, data_directory: Path, resolution: int) -> pd.DataFrame:
+    """Load, validate, index, and project each year's eligible crashes once."""
     columns = {
         "CRASH_ID", "YEAR", "LATITUDE_CLEAN", "LONGITUDE_CLEAN",
         "COORDINATES_VALID", "HOTSPOT_ELIGIBLE",
@@ -100,6 +107,7 @@ def load_crashes(year: int, data_directory: Path, resolution: int) -> pd.DataFra
 
 
 def rank_cells(cells: np.ndarray, scores: np.ndarray, fraction: float) -> pd.DataFrame:
+    """Rank deterministically; noise-only cells can never become hotspots."""
     if not np.isfinite(scores).all() or (scores < 0).any():
         raise ValueError("Hotspot scores must be finite and nonnegative")
     order = np.lexsort((cells, -scores))
@@ -115,6 +123,7 @@ def rank_cells(cells: np.ndarray, scores: np.ndarray, fraction: float) -> pd.Dat
 def compute_hotspots(
     crashes: pd.DataFrame, config: HotspotConfig, methods: tuple[str, ...] = METHODS,
 ) -> dict[str, pd.DataFrame]:
+    """Score the same training-occupied cells for every requested method."""
     unknown = set(methods) - set(METHODS)
     if unknown:
         raise ValueError(f"Unknown methods: {', '.join(sorted(unknown))}")
@@ -133,7 +142,7 @@ def compute_hotspots(
                 bandwidth=config.bandwidth_km * 1000, kernel="gaussian",
                 algorithm="kd_tree", rtol=1e-4,
             ).fit(xy)
-
+            # Convert probability per m² to estimated crash count per km².
             scores = np.exp(model.score_samples(np.column_stack((x, y)))) * len(xy) * 1e6
         elif method == "hdbscan" and len(crashes) >= max(config.min_cluster_size, config.min_samples + 1):
             model = HDBSCAN(
@@ -143,7 +152,7 @@ def compute_hotspots(
                 metric="euclidean", algorithm="boruvka_kdtree",
                 approx_min_span_tree=False, core_dist_n_jobs=1,
             ).fit(xy)
-
+            # Aggregate membership strength, assigning zero weight to noise.
             weights = np.where(model.labels_ >= 0, model.probabilities_, 0.0)
             scores = np.bincount(inverse, weights=weights, minlength=len(cells))
         results[method] = rank_cells(cells, scores, config.hotspot_fraction)
@@ -152,6 +161,7 @@ def compute_hotspots(
 
 
 def write_output(data: pd.DataFrame, path: Path) -> None:
+    """Replace each CSV atomically so API requests never see a partial file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, suffix=".tmp", delete=False) as file:
         temporary = Path(file.name)
@@ -173,6 +183,7 @@ def precompute(
     methods: tuple[str, ...] = METHODS,
     config: HotspotConfig = HotspotConfig(),
 ) -> list[Path]:
+    """Generate method/window files without reading any held-out test year."""
     unknown_windows = set(windows) - set(WINDOWS)
     if unknown_windows:
         raise ValueError(f"Unknown windows: {', '.join(sorted(unknown_windows))}")
@@ -180,7 +191,7 @@ def precompute(
         raise ValueError("Methods must be grid, kde, or hdbscan")
     output_directory = output_directory if output_directory is not None else data_directory / "hotspots"
     written = []
-
+    # Sliding windows reuse the previous two years and retain at most three frames.
     load_crashes.cache_clear()
     try:
         for window in sorted(set(windows)):

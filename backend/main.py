@@ -1,7 +1,10 @@
+"""Serve cleaned FARS summaries and precomputed H3 hotspot results."""
+
 from enum import Enum
 from functools import lru_cache
 import os
 from pathlib import Path
+
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
@@ -9,7 +12,7 @@ from pydantic import BaseModel, Field
 
 YEARS = list(range(2015, 2025))
 DATA_DIRECTORY = Path(os.environ.get("DATA_D", Path(__file__).parent / "data"))
-
+# Each method is fit on three years and tested on the following year.
 WINDOWS = [f"{year}-{year + 2}" for year in YEARS[:-3]]
 
 
@@ -38,7 +41,7 @@ class CrashSummary(BaseModel):
 
 class CrashPoints(BaseModel):
     year: int
-
+    # One [longitude, latitude, fatalities] entry per hotspot-eligible crash.
     points: list[tuple[float, float, int]]
 
 
@@ -73,7 +76,7 @@ def load_data(year: int) -> pd.DataFrame:
         raise ValueError(f"Choose a year from {YEARS[0]} to {YEARS[-1]}")
     path = accident_file(year)
     try:
-
+        # Parse only the columns needed by the annual summary.
         return pd.read_csv(
             path,
             encoding="latin-1",
@@ -110,6 +113,7 @@ def load_points(year: int) -> CrashPoints:
 
 @lru_cache(maxsize=len(Method) * len(WINDOWS))
 def load_hotspot_cells(path: Path, modified_ns: int) -> list[HotspotCell]:
+    """Cache validated outputs; the modification time invalidates replaced files."""
     try:
         data = pd.read_csv(
             path,
@@ -142,7 +146,7 @@ def meta() -> Meta:
 @app.get("/api/crashes/summary", response_model=CrashSummary)
 def crash_summary(year: int = Query(ge=YEARS[0], le=YEARS[-1])) -> CrashSummary:
     data = load_data(year).drop_duplicates(subset="CRASH_ID")
-
+    # Coordinate eligibility affects hotspot analysis, not national crash totals.
     fatalities = data["FATALS"].sum(min_count=1) if not data.empty else 0
     return CrashSummary(
         year=year,

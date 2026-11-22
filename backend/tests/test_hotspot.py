@@ -68,7 +68,7 @@ class HotspotTests(unittest.TestCase):
     def test_all_methods_export_shared_cells_without_reading_test_year(self):
         for year in (2015, 2016, 2017):
             self.write_year(year)
-
+        # No 2018 file is supplied: it must remain held out.
         config = hotspot.HotspotConfig(min_cluster_size=5, min_samples=2)
         paths = hotspot.precompute(self.data, windows=("2015-2017",), config=config)
         self.assertEqual(len(paths), 3)
